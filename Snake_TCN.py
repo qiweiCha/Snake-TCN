@@ -6,7 +6,6 @@ sys.path.append(parent_dir)
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torchinfo import summary
 from lib.DSConv import DSConv
 from torch.nn.utils import weight_norm
 # 初始化参数
@@ -403,13 +402,13 @@ class block(nn.Module):
 
 
 class Snake_TCN(nn.Module):
-    def __init__(self, input_reduce=[0,1,2,3,4,5,6,7], num_classes=2, num_channels=1, feature_scale=2,  dropout=0.2, fuse=True, out_ave=True):
+
+    def __init__(self, input_reduce=[0,1,2,3,4,5,6,7], num_classes=1, num_channels=1, feature_scale=2,  dropout=0.2, fuse=True):
         super(Snake_TCN, self).__init__()
         self.input_reduce = input_reduce
        
         self.num_channels = num_channels
 
-        self.out_ave = out_ave
         filters = [64, 128, 256, 512, 1024]
         filters = [int(x / feature_scale) for x in filters]
 
@@ -460,13 +459,9 @@ class Snake_TCN(nn.Module):
             filters[0], num_classes, kernel_size=1, padding=0, bias=True)
         self.final4 = nn.Conv2d(
             filters[0], num_classes, kernel_size=1, padding=0, bias=True)
-        self.final5 = nn.Conv2d(
-            filters[0], num_classes, kernel_size=1, padding=0, bias=True)
-        self.fuse = nn.Conv2d(
-            5, num_classes, kernel_size=1, padding=0, bias=True)
         self.apply(InitWeights)
 
-    def forward(self, x):
+    def forward(self, x, return_logits=None):
         x=x.unsqueeze(2) 
         # 'b,t,c,h,w' -> 'b,1,t,c,h,w'
         if self.input_reduce == "mean":
@@ -517,11 +512,16 @@ class Snake_TCN(nn.Module):
 
         x13 = self.block13(torch.cat([x12, x_up22], dim=1))
 
-        if self.out_ave == True:
-            output = (self.final1(x1_1)+self.final2(x10) +
-                    self.final3(x11)+self.final4(x12)+self.final5(x13))/5
-        else:
-            output = self.final5(x13)
+        logits = (
+            self.final1(x10),
+            self.final2(x11),
+            self.final3(x12),
+            self.final4(x13),
+        )
+        if return_logits is None:
+            return_logits = self.training
+        if return_logits:
+            return logits
 
-        return output
-    
+
+        return torch.stack([head.sigmoid() for head in logits], dim=0).mean(dim=0)
