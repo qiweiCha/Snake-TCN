@@ -163,7 +163,7 @@ def get_metrics(predict, target, run_clDice=True, threshold=0.5):
     fn = ((1 - predict_b) * target).sum()
     
     if np.all(target == 0) or np.all(predict == 0):
-        auc = 1
+        auc = 0.5
     else:
         auc = roc_auc_score(target, predict)
 
