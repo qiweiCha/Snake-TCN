@@ -168,20 +168,22 @@ def get_metrics(predict, target, run_clDice=True, threshold=0.5):
         auc = roc_auc_score(target, predict)
 
     acc = (tp + tn) / (tp + fp + fn + tn)
-    pre = np.divide(tp, tp + fp, out=np.zeros_like(tp, dtype=float), where=(tp + fp)!=0)
-    sen = np.divide(tp, tp + fn, out=np.zeros_like(tp, dtype=float), where=(tp + fn)!=0)
+
+    pre = np.divide(tp, tp + fp, out=np.ones_like(tp, dtype=float), where=(tp + fp)!=0)
+    
+    sen = np.divide(tp, tp + fn, out=np.ones_like(tp, dtype=float), where=(tp + fn)!=0)
+    
     spe = np.divide(tn, tn + fp, out=np.zeros_like(tn, dtype=float), where=(tn + fp)!=0)
-    iou = np.divide(tp, tp + fp + fn, out=np.zeros_like(tp, dtype=float), where=(tp + fp + fn)!=0)
     
+    iou = np.divide(tp, tp + fp + fn, out=np.ones_like(tp, dtype=float), where=(tp + fp + fn)!=0)
     
-    # 使用 np.divide 安全处理 DSC 的计算
     numerator = 2 * pre * sen
     denominator = pre + sen
     DSC = np.divide(numerator, denominator, 
-                   out=np.zeros_like(numerator, dtype=float), 
+                   out=np.ones_like(numerator, dtype=float), 
                    where=denominator!=0)
     
-    return DSC , iou , cldice, acc, sen, spe, auc,pre
+    return DSC, iou, cldice, acc, sen, spe, auc, pre
 
 def eval_net(net, loader, device, batch_size):
     """Evaluation without the densecrf with the dice coefficient"""
